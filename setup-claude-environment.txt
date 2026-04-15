@@ -1,0 +1,361 @@
+Preciso configurar o ambiente do Claude nesta máquina para garantir que as diretrizes de desenvolvimento sejam aplicadas em toda sessão, independente de qual pasta de projeto eu abrir no VSCode.
+
+Siga os passos abaixo em ordem:
+
+---
+
+## PASSO 1 — Reconheça o ambiente desta máquina
+
+Antes de criar qualquer arquivo:
+1. Identifique o sistema operacional (Windows/Mac/Linux)
+2. Identifique o caminho home do usuário (`~` ou `C:\Users\<nome>`)
+3. Pergunte ao usuário:
+   - Qual é a pasta raiz onde ficam os projetos? (ex: `~/Documents/Projetos` ou `C:\Users\x\Codigos`)
+   - Qual é a stack principal dos projetos? (linguagens, frameworks, banco de dados)
+   - Qual é o padrão de mensagem de commit da equipe? (formato e idioma)
+4. Liste os subdiretórios imediatos da pasta raiz de projetos (apenas 1 nível de profundidade)
+5. Pergunte ao usuário quais desses subdiretórios são projetos reais (ignorar pastas de ferramentas, libs, etc.)
+
+Não avance sem ter essas informações confirmadas.
+
+---
+
+## PASSO 2 — Crie o CLAUDE.md global
+
+Crie o arquivo `~/.claude/CLAUDE.md` com as informações coletadas no Passo 1.
+
+Estrutura obrigatória (adaptar ao contexto desta máquina):
+
+```
+# Contexto Global — [Nome do time/empresa]
+
+[Descrição do sistema/produto em 1-2 linhas]
+
+## Workflow do usuário
+
+O usuário abre diretamente a pasta do projeto de interesse no VSCode.
+Portanto, este CLAUDE.md global é o único carregado em toda sessão.
+
+## Topologia dos serviços [se aplicável]
+
+[Diagrama ou lista dos serviços e suas relações]
+
+## Stack
+
+[Linguagens, frameworks, banco de dados, protocolos]
+
+## Build
+
+[Comandos de build, CI/CD]
+
+## Testes
+
+[Framework de testes, convenções]
+
+## Configuração
+
+[Como os serviços são configurados — env vars, arquivos, registry, etc.]
+
+## Markdown de contexto/memória
+
+Otimizar tokens ao escrever/atualizar:
+- Bullet points e tabelas > prosa
+- Omitir preenchimento ("sempre", "certifique-se de", "é importante")
+- Só o *porquê* e a *regra* — não o que o código já mostra
+- Sem `---` desnecessários; sem cabeçalho para parágrafo único
+- Abreviar: `→`, `←` em vez de frases longas
+
+## Diretrizes de Código (obrigatórias)
+
+- **Replicar o padrão do projeto:** ler arquivos vizinhos antes de escrever código novo.
+- **Cabeçalho em métodos/funções novos:** seguir o modelo dos demais no mesmo arquivo.
+- **Novos arquivos:** UTF-8 + CRLF (Windows) ou UTF-8 + LF (Mac/Linux).
+- **Mensagem de commit:** sugerir em inglês no formato `[short description] [type]`
+  - ex: `Fix gain calculation in trailing stop [bugfix]`
+  - Tipos válidos: `bugfix`, `feature`, `enhancement`
+- [Adicionar aqui outras diretrizes específicas da equipe]
+```
+
+Regras para escrever este arquivo:
+- Aplicar as próprias regras de markdown: conciso, sem preenchimento, bullet points
+- Omitir seções que não se aplicam ao contexto desta máquina
+- Seções com informação desconhecida: deixar um comentário `[a preencher]` em vez de inventar
+
+---
+
+## PASSO 3 — Crie o script de inicialização de memória
+
+**Se Windows**, crie `~/.claude/init-memory.ps1`:
+
+```powershell
+$cwd = (Get-Location).Path.ToLower()
+$key = $cwd -replace ':', '-' -replace '\\', '-' -replace '/', '-'
+$memDir = "$env:USERPROFILE\.claude\projects\$key\memory"
+
+if (Test-Path "$memDir\MEMORY.md") { exit 0 }
+
+New-Item -ItemType Directory -Force -Path $memDir | Out-Null
+
+Set-Content -Path "$memDir\MEMORY.md" -Encoding UTF8 -Value @'
+# Memory Index
+
+- [Diretrizes de desenvolvimento](feedback_diretrizes_desenvolvimento.md) — UTF-8/CRLF, commit, padrão do projeto
+- [Workflow VSCode](user_workflow.md) — abre subpastas diretamente; global em `~/.claude/CLAUDE.md`
+'@
+
+Set-Content -Path "$memDir\feedback_diretrizes_desenvolvimento.md" -Encoding UTF8 -Value @'
+---
+name: Diretrizes fixas de desenvolvimento
+description: Regras obrigatórias de código — UTF-8/CRLF, commit, padrão do projeto
+type: feedback
+---
+
+Seguir as diretrizes do CLAUDE.md do projeto ativo sem exceção.
+
+**Why:** Cada projeto tem convenções específicas; ignorá-las gera inconsistência.
+
+**How to apply:**
+- Ler arquivos vizinhos antes de escrever código novo
+- Novos arquivos: UTF-8 + CRLF
+- Seguir cabeçalho de métodos do mesmo arquivo
+- Sugerir commit **em inglês**: `[short description] [type]` — tipos: `bugfix`, `feature`, `enhancement`
+'@
+
+Set-Content -Path "$memDir\user_workflow.md" -Encoding UTF8 -Value @'
+---
+name: Workflow de abertura de projetos
+description: Usuário abre subpastas de projeto diretamente no VSCode, não a raiz
+type: user
+---
+
+Abre diretamente a pasta do projeto no VSCode, não a raiz dos projetos.
+
+**Consequência:** memória do projeto raiz não é carregada — cada subpasta tem chave isolada.
+
+**Solução:** contexto global em `~/.claude/CLAUDE.md` garante diretrizes em toda sessão.
+'@
+```
+
+**Se Mac/Linux**, crie `~/.claude/init-memory.sh`:
+
+```bash
+#!/bin/bash
+cwd=$(pwd | tr '[:upper:]' '[:lower:]')
+key=$(echo "$cwd" | sed 's|/|-|g' | sed 's|^-||')
+mem_dir="$HOME/.claude/projects/$key/memory"
+
+[ -f "$mem_dir/MEMORY.md" ] && exit 0
+
+mkdir -p "$mem_dir"
+
+cat > "$mem_dir/MEMORY.md" << 'EOF'
+# Memory Index
+
+- [Diretrizes de desenvolvimento](feedback_diretrizes_desenvolvimento.md) — UTF-8/CRLF, commit, padrão do projeto
+- [Workflow VSCode](user_workflow.md) — abre subpastas diretamente; global em `~/.claude/CLAUDE.md`
+EOF
+
+cat > "$mem_dir/feedback_diretrizes_desenvolvimento.md" << 'EOF'
+---
+name: Diretrizes fixas de desenvolvimento
+description: Regras obrigatórias de código — UTF-8/CRLF, commit, padrão do projeto
+type: feedback
+---
+
+Seguir as diretrizes do CLAUDE.md do projeto ativo sem exceção.
+
+**Why:** Cada projeto tem convenções específicas; ignorá-las gera inconsistência.
+
+**How to apply:**
+- Ler arquivos vizinhos antes de escrever código novo
+- Novos arquivos: UTF-8 + LF
+- Seguir cabeçalho de métodos do mesmo arquivo
+- Sugerir commit **em inglês**: `[short description] [type]` — tipos: `bugfix`, `feature`, `enhancement`
+EOF
+
+cat > "$mem_dir/user_workflow.md" << 'EOF'
+---
+name: Workflow de abertura de projetos
+description: Usuário abre subpastas de projeto diretamente no VSCode, não a raiz
+type: user
+---
+
+Abre diretamente a pasta do projeto no VSCode, não a raiz dos projetos.
+
+**Consequência:** memória do projeto raiz não é carregada — cada subpasta tem chave isolada.
+
+**Solução:** contexto global em `~/.claude/CLAUDE.md` garante diretrizes em toda sessão.
+EOF
+```
+
+---
+
+## PASSO 4 — Configure o hook no settings.json
+
+Leia o arquivo `~/.claude/settings.json`. Se não existir, crie com `{}`.
+
+Adicione o hook `UserPromptSubmit` que chama o script criado no Passo 3.
+Preserve todos os hooks e configurações já existentes no arquivo.
+
+**Windows** — adicionar dentro de `"hooks"`:
+```json
+"UserPromptSubmit": [
+  {
+    "hooks": [
+      {
+        "type": "command",
+        "command": "powershell.exe -NonInteractive -File \"C:/Users/<USUARIO>/.claude/init-memory.ps1\"",
+        "async": true
+      }
+    ]
+  }
+]
+```
+
+**Mac/Linux** — adicionar dentro de `"hooks"`:
+```json
+"UserPromptSubmit": [
+  {
+    "hooks": [
+      {
+        "type": "command",
+        "command": "bash /home/<USUARIO>/.claude/init-memory.sh",
+        "async": true
+      }
+    ]
+  }
+]
+```
+
+Substituir `<USUARIO>` pelo nome real do usuário desta máquina.
+
+---
+
+## PASSO 5 — Crie memória para os projetos já existentes
+
+Para cada projeto confirmado no Passo 1, verifique se já existe a pasta:
+`~/.claude/projects/<chave-do-projeto>/memory/`
+
+A chave é o caminho absoluto do projeto convertido: letras minúsculas, `:` → `-`, `/` ou `\` → `-`.
+
+Para cada projeto **sem** pasta `memory/`, crie os 3 arquivos:
+- `MEMORY.md`
+- `feedback_diretrizes_desenvolvimento.md`
+- `user_workflow.md`
+
+Use o mesmo conteúdo do script do Passo 3 como modelo.
+
+---
+
+## PASSO 6 — Crie ou atualize o CLAUDE.md da pasta raiz de projetos
+
+Se a pasta raiz dos projetos tiver um `CLAUDE.md`, leia-o e sincronize com o global:
+- Adicionar seção "Markdown de contexto/memória" se ausente
+- Atualizar formato de commit se diferente
+- Remover informações duplicadas do global
+
+Se não existir, crie um com as informações específicas dos projetos desta máquina
+(build, testes, topologia) sem duplicar o que já está no global `~/.claude/CLAUDE.md`.
+
+---
+
+## PASSO 7 — Crie agentes adaptados ao contexto desta máquina
+
+Agentes são subagentes especializados que o Claude invoca automaticamente para tarefas específicas. Ficam em `~/.claude/agents/<nome>.md` e são carregados em toda sessão.
+
+### 7.1 — Analise os projetos antes de criar qualquer agente
+
+Para cada projeto confirmado no Passo 1, explore:
+- Linguagens e frameworks usados (leia arquivos de código reais, não apenas suponha)
+- Convenções de nomenclatura (prefixos de variáveis, classes, arquivos)
+- Estrutura de diretórios e camadas arquiteturais
+- Framework de testes utilizado
+- Padrões de cabeçalho em funções/métodos/classes
+- Ferramentas de build e CI/CD
+
+Só avance após explorar arquivos reais — agentes genéricos têm pouco valor.
+
+### 7.2 — Decida quais agentes criar
+
+Para cada linguagem/stack principal encontrada, crie um conjunto de agentes. Tipos recomendados:
+
+| Tipo | Quando usar | Ferramentas sugeridas |
+|------|-------------|----------------------|
+| `<stack>-implementer` | Escrever código novo seguindo padrões do projeto | Read, Grep, Glob, Write, Edit, Bash |
+| `<stack>-reviewer` | Revisar antes de commitar — nomenclatura, estilo, arquitetura | Read, Grep, Glob |
+| `<stack>-test-writer` | Criar testes unitários/integração | Read, Grep, Glob, Write, Edit |
+| `<domínio>-specialist` | Domínios específicos (ex: protocolo, banco, infra) | conforme necessidade |
+
+Crie apenas agentes com escopo claro e diferente entre si. Não crie agentes genéricos demais.
+
+### 7.3 — Estrutura obrigatória de cada agente
+
+Crie em `~/.claude/agents/<nome>.md`:
+
+```markdown
+---
+name: <nome-do-agente>
+description: <quando o Claude deve acionar este agente — seja específico sobre o gatilho>. Use para <tarefa concreta>.
+tools: <lista de ferramentas>
+model: sonnet
+---
+
+<Papel do agente em 1 linha: linguagem, versão, contexto do projeto>
+
+## Contexto do Projeto
+
+<Stack, arquitetura em camadas, serviços relevantes — extraído dos arquivos reais>
+
+## Convenções Obrigatórias
+
+<Prefixos de nomenclatura, cabeçalhos, encoding, formatters — copiado dos padrões reais encontrados>
+
+## Padrões de Implementação [para implementers]
+
+<Templates de código reais do projeto, com exemplos concretos>
+
+## Checklist de Revisão [para reviewers]
+
+<Lista do que verificar: nomenclatura, memória, thread safety, etc.>
+
+## Template de Teste [para test-writers]
+
+<Template real do framework de testes do projeto>
+
+## Processo
+
+1. <Passo 1 — ex: ler arquivos vizinhos antes de escrever>
+2. <Passo 2>
+3. <...>
+
+Ao finalizar, sugira commit em inglês: `[short description] [type]`
+```
+
+### 7.4 — Regras para escrever agentes
+
+- **`description`** é o gatilho de ativação — seja específico: "Use quando o usuário pedir para implementar, criar ou modificar código [linguagem]". Gatilhos vagos fazem o agente ser ignorado ou acionado errado.
+- **Convenções**: copie dos arquivos reais do projeto, não invente. Se não encontrar padrão claro, pergunte ao usuário.
+- **Templates de código**: inclua exemplos reais (cabeçalho de arquivo, estrutura de classe, padrão de teste). Sem template, o agente escreve código genérico.
+- **Escopo**: um agente por responsabilidade. Reviewer não escreve código. Implementer não revisa.
+- **Tokens**: aplicar as regras de markdown — bullet points, sem preenchimento, só o *porquê* e a *regra*.
+
+### 7.5 — Confirme com o usuário antes de criar
+
+Liste os agentes planejados com:
+- Nome
+- Gatilho (quando será acionado)
+- Linguagem/domínio coberto
+
+Aguarde aprovação antes de criar os arquivos.
+
+---
+
+## VERIFICAÇÃO FINAL
+
+Ao concluir, confirme:
+- [ ] `~/.claude/CLAUDE.md` criado com contexto da máquina
+- [ ] Script de init-memory criado (`init-memory.ps1` ou `init-memory.sh`)
+- [ ] Hook `UserPromptSubmit` configurado em `~/.claude/settings.json`
+- [ ] Memória criada para cada projeto existente
+- [ ] CLAUDE.md da raiz de projetos sincronizado
+- [ ] Agentes criados em `~/.claude/agents/` e aprovados pelo usuário

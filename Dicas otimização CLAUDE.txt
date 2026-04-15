@@ -1,0 +1,21 @@
+
+Diz pro Claude otimizar o CLAUDE.md pra que o Claude tenha menos chance de esquecer a instrução, sem sobrecarregar o contexto.
+
+Diz pro Claude adicionar um som de sistema que faz "ding" quando uma tarefa termina.
+
+Diz pro Claude criar um arquivo de agente na pasta .claude/agents e depois otimizar o contexto do agente pra deixá-lo o mais eficaz possível.
+
+Diz pro Claude configurar hooks pré-commit que checam seu código.
+
+Diz pro Claude criar uma base de conhecimento RAG.
+
+
+## Diretrizes de Código
+
+- **Replicar o padrão do projeto:** leia arquivos vizinhos antes de escrever código novo para identificar convenções de nomenclatura, estrutura de classes e estilo do serviço.
+- **Cabeçalho em métodos novos:** seguir o modelo dos demais métodos do mesmo arquivo.
+- **Novos arquivos:** criar sempre em **UTF-8** com quebra de linha **CRLF**.
+- **Mensagem de commit:** ao concluir uma implementação ou correção, sugerir uma mensagem objetiva no formato '[descrição curta] [tipo]' (ex: 'corrige cálculo de gain no trailing stop [bugfix]).
+
+
+https://www.tabnews.com.br/andersonlimadev/como-criei-uma-skill-que-economiza-84-por-cento-dos-tokens-no-claude-code
